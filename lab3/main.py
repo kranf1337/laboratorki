@@ -1,114 +1,37 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Побег из заброшенной обсерватории — Lab 3, вариант 2.
-
-Игровая логика разбита на функции; данные комнат — в модуле observatory.
-"""
+"""Побег из заброшенной обсерватории — Lab 4, вариант 2."""
 
 import random
-
 import observatory
 
-# Фиксированный seed — воспроизводимость случайных событий при отладке.
+# Фиксированный seed (требование ЛР3)
 random.seed(42)
 
-# Состояние игрока (без словарей и классов — отдельные переменные).
-has_lens = False
-has_gear = False
-
-
-def take_item(arg, room):
-    """Попытка подобрать предмет. Меняет глобальное состояние has_lens/has_gear."""
-    global has_lens, has_gear
-
-    if arg == "lens":
-        if room != observatory.LIBRARY:
-            print("lens находится в " + observatory.LIBRARY + ".")
-        elif has_lens:
-            print("lens уже взят.")
-        else:
-            has_lens = True
-            print("Вы взяли lens (линзу).")
-    elif arg == "gear":
-        if room != observatory.BASEMENT:
-            print("gear находится в " + observatory.BASEMENT + ".")
-        elif has_gear:
-            print("gear уже взят.")
-        else:
-            has_gear = True
-            print("Вы взяли gear (шестерёнку).")
-    else:
-        print("Здесь нечего взять: '" + arg + "'.")
-
-
-def missing_parts():
-    """Возвращает строку со списком недостающих деталей."""
-    if not has_lens and not has_gear:
-        return "lens и gear"
-    elif not has_lens:
-        return "lens"
-    elif not has_gear:
-        return "gear"
-    return ""
-
-
-def use_mechanism(room):
-    """Использование механизма в мастерской. Возвращает True при победе."""
-    if room != observatory.MECHANIC:
-        print("Механизм находится в " + observatory.MECHANIC + ".")
-        return False
-
-    if not (has_lens and has_gear):
-        print("Для починки нужны обе детали. Не хватает: " + missing_parts() + ".")
-        return False
-
-    angle = observatory.dome_rotation_angle()
-    print("Шестерня на " + str(observatory.GEAR_TEETH) + " зубьев: купол должен "
-          + "повернуться на " + format(angle, ".1f") + " градусов.")
-    print("")
-    print("*** Победа! Механизм купола починен. Вы выходите через exit. ***")
-    return True
-
-
-def handle_go(arg, room):
-    """Обработка команды go. Возвращает новую комнату."""
-    new_room = observatory.move(room, arg)
-    # Случайное событие срабатывает после успешного перехода.
-    if new_room != room:
-        event = observatory.random_event()
-        text = observatory.event_text(event)
-        if text != "":
-            print(text)
-    return new_room
-
-
-def handle_exit_command(room):
-    """Обработка команды exit (подсказка игроку)."""
-    if room == observatory.EXIT:
-        print("Сначала почините механизм купола в "
-              + observatory.MECHANIC + " (use mechanism).")
-    else:
-        print("Выход находится в комнате " + observatory.EXIT
-              + ". Доберитесь до " + observatory.MECHANIC + " → " + observatory.EXIT + ".")
-
-
-def game_loop():
-    """Главный игровой цикл."""
-    global has_lens, has_gear
-
+def main():
+    """Главная функция игры."""
     room = observatory.START_ROOM
+    # Множество собранных деталей (требование ЛР4)
+    parts = set()
+    needed_parts = {"lens", "gear"}
 
     print("Почините механизм купола и выйдите через exit.")
     observatory.show_help()
+    # Демонстрация генератора списка
+    print(f"Доступные комнаты: {observatory.get_uppercase_rooms()}")
     print("")
-    observatory.look(room)
+    print(f"[{room}] {observatory.describe(room)}")
 
     while True:
-        line = input("\n> ").strip().lower()
-        if line == "":
+        try:
+            line = input("\n> ").strip().lower()
+        except EOFError:
+            break
+
+        if not line:
             continue
 
-        # Разбор ввода вручную — без split (чтобы не создавать списки).
+        # Разбор ввода
         sp = line.find(" ")
         if sp == -1:
             cmd = line
@@ -119,20 +42,57 @@ def game_loop():
 
         if cmd == "help":
             observatory.show_help()
+            
         elif cmd == "look":
-            observatory.look(room)
+            print(f"[{room}] {observatory.describe(room)}")
+            # Демонстрация генератора списка для длинных названий комнат
+            long_rooms = [r for r in observatory.rooms if len(r) > 5]
+            print(f"Комнаты с длинным названием: {long_rooms}")
+            
         elif cmd == "go":
-            room = handle_go(arg, room)
+            new_room = observatory.move(room, arg)
+            if new_room != room:
+                room = new_room
+                event = observatory.random_event()
+                text = observatory.event_text(event)
+                if text:
+                    print(text)
+                    
         elif cmd == "take":
-            take_item(arg, room)
+            if arg in ("lens", "gear"):
+                if room == observatory.LIBRARY and arg == "lens":
+                    observatory.add_part(parts, "lens")
+                    print("Вы взяли lens (линзу).")
+                elif room == observatory.BASEMENT and arg == "gear":
+                    observatory.add_part(parts, "gear")
+                    print("Вы взяли gear (шестерёнку).")
+                else:
+                    print(f"{arg} находится не здесь.")
+            else:
+                print("Здесь нечего взять.")
+                
         elif cmd == "use":
-            if use_mechanism(room):
-                break
+            if arg == "mechanism" and room == observatory.MECHANIC:
+                if observatory.has_all(parts, needed_parts):
+                    angle = observatory.dome_rotation_angle()
+                    print(f"Шестерня на {observatory.GEAR_TEETH} зубьев: купол должен повернуться на {angle:.1f} градусов.")
+                    print("\n*** Победа! Механизм купола починен. Вы выходите через exit. ***")
+                    break
+                else:
+                    missing = needed_parts - parts
+                    print(f"Для починки нужны обе детали. Не хватает: {', '.join(missing)}.")
+            elif arg == "mechanism":
+                print("Механизм находится в mechanic.")
+            else:
+                print("Здесь это использовать нельзя.")
+                
         elif cmd == "exit":
-            handle_exit_command(room)
+            if room == observatory.EXIT:
+                print("Сначала почините механизм купола в mechanic (use mechanism).")
+            else:
+                print("Выход находится в комнате exit. Доберитесь до mechanic -> exit.")
         else:
             print("Неизвестная команда. Введите help.")
 
-
 if __name__ == "__main__":
-    game_loop()
+    main()
