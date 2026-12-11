@@ -26,4 +26,8 @@ def test_parts_long():
     # Тест на генератор списка (детали длиннее 3 символов)
     parts = {"lens", "gear", "ab", "cde"}
     result = get_long_parts(parts)
-    assert result == ["lens", "gear"]  # "ab" и "cde" не проходят фильтр
+    
+    # Проверяем, что в результате ровно 2 элемента и они оба там есть.
+    # Используем sorted(), чтобы не зависеть от порядка в set.
+    assert len(result) == 2
+    assert sorted(result) == ["gear", "lens"] 
