@@ -94,7 +94,7 @@ def get_uppercase_rooms():
     return [r.upper() for r in rooms]
 
 def show_help():
-    print("Команды: help, look, go <направление>, take <деталь>, use <деталь>, exit, save, load.")
+    print("Команды: help, look, go <направление>, take <деталь>, use mechanism, exit, save, load, quit.")
 
 # --- ЛР5: генераторы и работа с деталями ---
 
@@ -117,15 +117,32 @@ def get_missing(required_details, inventory):
     """Недостающие детали (list comprehension)."""
     return [d for d in required_details if d not in inventory]
 
-def available_objects(room):
-    """Генератор доступных для осмотра объектов в комнате."""
-    return (obj for obj in OBJECTS_BY_ROOM.get(room, []))
+def available_objects(room, inventory=(), dome_status="closed"):
+    """Возвращает только оставшиеся в комнате объекты."""
+    objects = OBJECTS_BY_ROOM.get(room, [])
+    return [
+        "mechanism" if obj == "broken_mechanism" and dome_status == "fixed" else obj
+        for obj in objects if obj not in inventory
+    ]
+
 
 def final_readiness(inventory, dome_status, room=None):
-    """Генератор выполненных условий для финала."""
+    """Показывает выполненные условия и текущий этап пути."""
     conditions = [
         ("all_details_collected", has_all(inventory, set(REQUIRED_DETAILS))),
         ("dome_fixed", dome_status == "fixed"),
         ("in_mechanic", room == MECHANIC),
+        ("at_exit", room == EXIT),
     ]
-    return (name for name, done in conditions if done)
+    return [name for name, done in conditions if done]
+
+
+def check_game_state(state):
+    """Проверяет, что сохранение соответствует карте и правилам игры."""
+    if state["current_room"] not in rooms:
+        raise ValueError("Неизвестная комната.")
+    parts = set(state["collected"])
+    if not parts.issubset(ALL_DETAILS):
+        raise ValueError("Неизвестная деталь.")
+    if state["dome_status"] == "fixed" and not set(REQUIRED_DETAILS).issubset(parts):
+        raise ValueError("Для починенного купола нужны обе детали.")

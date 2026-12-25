@@ -4,3 +4,4 @@ __pycache__/
 observatory_save.json
 .venv/
 venv/
+observatory_save.json.tmp

@@ -1,8 +1,10 @@
+.PHONY: install test run
+
 install:
-	pip install -r requirements.txt
+	python -m pip install -r requirements.txt
 
 test:
-	pytest -q
+	python -m pytest -q
 
 run:
 	python -m src.main

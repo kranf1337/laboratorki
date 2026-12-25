@@ -1,125 +1,125 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""Побег из заброшенной обсерватории — Lab 4 + Lab 5, вариант 2."""
+"""Лабораторная работа № 5. Побег из заброшенной обсерватории."""
 
 import random
-import observatory
-import storage
 
-# Фиксированный seed (требование ЛР3)
-random.seed(42)
+if __package__:
+    from . import observatory as obs, storage
+else:
+    import observatory as obs
+    import storage
 
 SAVE_PATH = "observatory_save.json"
 
 
+def show_room(room, dome_status):
+    if room == obs.DOME and dome_status == "fixed":
+        print("[dome] Главный купол обсерватории. Механизм снова работает.")
+    else:
+        print(f"[{room}] {obs.describe(room)}")
+    print("Переходы:", ", ".join(obs.exits[room]))
+
+
 def main():
-    """Главная функция игры."""
-    room = observatory.START_ROOM
+    random.seed(42)
+    room = obs.START_ROOM
     parts = set()
-    needed_parts = {"lens", "gear"}
     dome_status = "closed"
 
-    print("Почините механизм купола и выйдите через exit.")
-    observatory.show_help()
-    print(f"Доступные комнаты: {observatory.get_uppercase_rooms()}")
-    print("")
-    print(f"[{room}] {observatory.describe(room)}")
+    print("Соберите lens и gear. Почините купол в mechanic, затем введите go exit и exit.")
+    obs.show_help()
+    print("Доступные комнаты:", obs.get_uppercase_rooms())
+    show_room(room, dome_status)
 
     while True:
         try:
             line = input("\n> ").strip().lower()
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):
             break
-
         if not line:
             continue
+        cmd, _, arg = line.partition(" ")
+        arg = arg.strip()
 
-        sp = line.find(" ")
-        if sp == -1:
-            cmd = line
-            arg = ""
-        else:
-            cmd = line[:sp]
-            arg = line[sp + 1:].strip()
-
-        if cmd == "help":
-            observatory.show_help()
-
+        if cmd == "quit":
+            break
+        elif cmd == "help":
+            obs.show_help()
         elif cmd == "look":
-            print(f"[{room}] {observatory.describe(room)}")
-            long_rooms = [r for r in observatory.rooms if len(r) > 5]
-            print(f"Комнаты с длинным названием: {long_rooms}")
-            print(f"Объекты в комнате: {list(observatory.available_objects(room))}")
-            print(f"Собрано: {observatory.get_collected(observatory.ALL_DETAILS, parts)}")
-            print(f"Не хватает: {observatory.get_missing(observatory.REQUIRED_DETAILS, parts)}")
-            print(f"Готовность к финалу: {list(observatory.final_readiness(parts, dome_status, room))}")
-
+            show_room(room, dome_status)
+            print("Комнаты с длинным названием:", [r for r in obs.rooms if len(r) > 5])
+            print("Объекты в комнате:", obs.available_objects(room, parts, dome_status))
+            print("Собрано:", obs.get_collected(obs.ALL_DETAILS, parts))
+            print("Не хватает:", obs.get_missing(obs.REQUIRED_DETAILS, parts))
+            print("Готовность к финалу:", obs.final_readiness(parts, dome_status, room))
         elif cmd == "go":
-            new_room = observatory.move(room, arg)
+            if arg == obs.EXIT and room == obs.MECHANIC and dome_status != "fixed":
+                print("Проход закрыт. Сначала почините купол командой use mechanism.")
+                continue
+            new_room = obs.move(room, arg)
             if new_room != room:
                 room = new_room
-                event = observatory.random_event()
-                text = observatory.event_text(event)
+                text = obs.event_text(obs.random_event())
                 if text:
                     print(text)
-
+                show_room(room, dome_status)
+                if room == obs.EXIT:
+                    print("Введите exit, чтобы покинуть обсерваторию.")
         elif cmd == "take":
-            if arg in ("lens", "gear"):
-                if room == observatory.LIBRARY and arg == "lens":
-                    observatory.add_part(parts, "lens")
-                    print("Вы взяли lens (линзу).")
-                elif room == observatory.BASEMENT and arg == "gear":
-                    observatory.add_part(parts, "gear")
-                    print("Вы взяли gear (шестерёнку).")
-                else:
-                    print(f"{arg} находится не здесь.")
+            if arg in parts:
+                print("Эта деталь уже у вас.")
+            elif arg in obs.ALL_DETAILS and arg in obs.available_objects(room, parts):
+                obs.add_part(parts, arg)
+                print("Вы взяли", arg)
             else:
-                print("Здесь нечего взять.")
-
+                print("Здесь нет такой детали.")
         elif cmd == "use":
-            if arg == "mechanism" and room == observatory.MECHANIC:
-                if observatory.has_all(parts, needed_parts):
-                    dome_status = "fixed"
-                    angle = observatory.dome_rotation_angle()
-                    print(f"Шестерня на {observatory.GEAR_TEETH} зубьев: купол должен повернуться на {angle:.1f} градусов.")
-                    print("\n*** Победа! Механизм купола починен. Вы выходите через exit. ***")
-                    break
-                else:
-                    missing = needed_parts - parts
-                    print(f"Для починки нужны обе детали. Не хватает: {', '.join(missing)}.")
-            elif arg == "mechanism":
+            if arg != "mechanism":
+                print("Используйте команду use mechanism.")
+            elif room != obs.MECHANIC:
                 print("Механизм находится в mechanic.")
+            elif dome_status == "fixed":
+                print("Купол уже починен. Введите go exit.")
             else:
-                print("Здесь это использовать нельзя.")
-
+                missing = obs.get_missing(obs.REQUIRED_DETAILS, parts)
+                if missing:
+                    print("Не хватает:", ", ".join(missing))
+                else:
+                    dome_status = "fixed"
+                    angle = obs.dome_rotation_angle()
+                    print(f"Купол починен и повёрнут на {angle:.1f}°. Введите go exit.")
         elif cmd == "exit":
-            if room == observatory.EXIT:
-                print("Сначала почините механизм купола в mechanic (use mechanism).")
+            if room != obs.EXIT:
+                print("Доберитесь до выхода через mechanic и go exit.")
+            elif dome_status != "fixed":
+                print("Вернитесь в mechanic и почините купол.")
             else:
-                print("Выход находится в комнате exit. Доберитесь до mechanic -> exit.")
-
+                print("Победа! Вы выбрались из обсерватории.")
+                break
         elif cmd == "save":
             state = {
                 "current_room": room,
                 "collected": sorted(parts),
                 "dome_status": dome_status,
             }
-            storage.save_state(SAVE_PATH, state)
-            print(f"Состояние сохранено в {SAVE_PATH}.")
-
+            try:
+                storage.save_state(SAVE_PATH, state)
+            except (OSError, ValueError, KeyError) as error:
+                print("Ошибка сохранения:", error)
+            else:
+                print(f"Состояние сохранено в {SAVE_PATH}.")
         elif cmd == "load":
             try:
                 state = storage.load_state(SAVE_PATH)
+                obs.check_game_state(state)
             except FileNotFoundError:
                 print("Файл сохранения не найден.")
-            except (ValueError, KeyError) as e:
-                print(f"Ошибка загрузки: {e}")
+            except (OSError, ValueError, KeyError) as error:
+                print("Ошибка загрузки:", error)
             else:
                 room = state["current_room"]
                 parts = set(state["collected"])
                 dome_status = state["dome_status"]
-                print(f"Состояние загружено. Комната: {room}, детали: {sorted(parts)}, купол: {dome_status}.")
-
+                print(f"Загружено. Комната: {room}, детали: {sorted(parts)}, купол: {dome_status}.")
         else:
             print("Неизвестная команда. Введите help.")
 
